@@ -1,0 +1,524 @@
+<?php
+// Staff D - Call Next Client Page
+session_start();
+define('QMS_ACCESS', true);
+require_once '../config/db.php';
+require_once '../includes/queue_functions.php';
+
+// Check if user is logged in and has correct role
+if (!isset($_SESSION['user_id']) || !isset($_SESSION['role']) || $_SESSION['role'] !== 'Staff_D') {
+    header('Location: ../auth/login.php');
+    exit;
+}
+
+// Get staff information from session
+$staff_name = $_SESSION['full_name'] ?? 'Staff D';
+$staff_id = $_SESSION['user_id'];
+
+// Get queue data
+$currentQueue = getCurrentQueue('certificate');
+$nextTicket = getNextCertificateTicket();
+$certificateStats = getCertificateQueueStats();
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Call Next Client - Staff D | PRC Queue Management</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-blue: #4FC3F7;
+            --secondary-blue: #B2F1F9;
+            --accent-teal: #81E6D9;
+            --sidebar-blue: #2196F3;
+            --bg-light: #f8f9fa;
+            --text-dark: #333;
+            --border-light: #e9ecef;
+            --certificate-orange: #ff7b00;
+            --certificate-accent: #ff9533;
+        }
+
+        body {
+            background-color: var(--bg-light);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            width: 280px;
+            background: linear-gradient(135deg, var(--certificate-orange) 0%, var(--certificate-accent) 100%);
+            color: white;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            text-align: center;
+        }
+
+        .sidebar-header img {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            margin-bottom: 10px;
+        }
+
+        .sidebar-nav {
+            padding: 20px 0;
+        }
+
+        .nav-item {
+            margin-bottom: 5px;
+        }
+
+        .nav-link {
+            color: rgba(255,255,255,0.9);
+            padding: 12px 25px;
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border-left-color: white;
+            transform: translateX(5px);
+        }
+
+        .nav-link i {
+            width: 20px;
+            margin-right: 12px;
+        }
+
+        .main-content {
+            margin-left: 280px;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .page-header {
+            background: linear-gradient(135deg, var(--certificate-orange) 0%, var(--certificate-accent) 100%);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .queue-status {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .status-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border-left: 4px solid var(--certificate-orange);
+        }
+
+        .status-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--certificate-orange);
+            margin-bottom: 5px;
+        }
+
+        .status-label {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .call-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        .current-client {
+            text-align: center;
+            padding: 40px;
+            background: linear-gradient(135deg, var(--secondary-blue) 0%, rgba(177, 241, 249, 0.3) 100%);
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .ticket-display {
+            font-size: 4rem;
+            font-weight: bold;
+            color: var(--certificate-orange);
+            margin-bottom: 15px;
+        }
+
+        .client-info {
+            margin-bottom: 20px;
+        }
+
+        .btn-call-large {
+            background: linear-gradient(135deg, var(--certificate-orange) 0%, var(--certificate-accent) 100%);
+            border: none;
+            color: white;
+            padding: 20px 40px;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        .btn-call-large:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 35px rgba(255, 123, 0, 0.4);
+            color: white;
+        }
+
+        .btn-complete-large {
+            background: linear-gradient(135deg, #dc3545 0%, #e55a6b 100%);
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        .btn-complete-large:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(220, 53, 69, 0.4);
+            color: white;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+
+            .sidebar.show {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+
+            .queue-status {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <img src="../assets/images/logo.png" alt="PRC Logo">
+            <h5 class="mb-0">Staff D - Certificate & Auth</h5>
+            <small><?php echo htmlspecialchars($staff_name); ?></small>
+        </div>
+
+        <nav class="sidebar-nav">
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a href="dashboard_d.php" class="nav-link">
+                        <i class="fas fa-tachometer-alt"></i>
+                        Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="queue_d.php" class="nav-link">
+                        <i class="fas fa-users"></i>
+                        Certificate Queue
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="call_next_d.php" class="nav-link active">
+                        <i class="fas fa-bell"></i>
+                        Call Next Client
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="transfer_d.php" class="nav-link">
+                        <i class="fas fa-exchange-alt"></i>
+                        Transfer Client
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="reports_d.php" class="nav-link">
+                        <i class="fas fa-chart-bar"></i>
+                        Reports
+                    </a>
+                </li>
+                <li class="nav-item mt-auto">
+                    <a href="../auth/logout.php" class="nav-link">
+                        <i class="fas fa-sign-out-alt"></i>
+                        Logout
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Page Header -->
+        <div class="page-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1">
+                        <i class="fas fa-bell me-2"></i>
+                        Call Next Client - Certificate & Authentication
+                    </h2>
+                    <p class="mb-0 opacity-75">Manage certificate queue and call clients</p>
+                </div>
+                <div class="text-end">
+                    <small>Station D - Certificate & Authentication</small><br>
+                    <small>Last updated: <span id="lastUpdate"><?php echo date('H:i:s'); ?></span></small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Queue Status Cards -->
+        <div class="queue-status">
+            <div class="status-card">
+                <div class="status-number"><?php echo $certificateStats['total_waiting']; ?></div>
+                <div class="status-label">Clients Waiting</div>
+            </div>
+            <div class="status-card">
+                <div class="status-number"><?php echo $certificateStats['serving']; ?></div>
+                <div class="status-label">Currently Serving</div>
+            </div>
+            <div class="status-card">
+                <div class="status-number"><?php echo $certificateStats['completed_today']; ?></div>
+                <div class="status-label">Completed Today</div>
+            </div>
+            <div class="status-card">
+                <div class="status-number"><?php echo $certificateStats['avg_wait_time']; ?></div>
+                <div class="status-label">Avg Wait (min)</div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Current Client -->
+            <div class="col-lg-6">
+                <div class="call-card">
+                    <h4 class="mb-4">
+                        <i class="fas fa-user-circle me-2"></i>
+                        Current Client
+                    </h4>
+
+                    <?php if ($currentQueue): ?>
+                    <div class="current-client">
+                        <div class="ticket-display">NUMBER <?php echo htmlspecialchars($currentQueue['queue_position']); ?></div>
+                        <small class="text-muted">Ticket: <?php echo htmlspecialchars($currentQueue['ticket_number']); ?></small>
+                        <div class="client-info">
+                            <strong><?php echo htmlspecialchars($currentQueue['visitor_name']); ?></strong><br>
+                            <small class="text-muted">Certificate & Authentication of Documents</small>
+                        </div>
+                        <div class="d-flex justify-content-center flex-wrap">
+                            <button class="btn-complete-large" onclick="completeService()">
+                                <i class="fas fa-check me-2"></i>
+                                Complete Authentication
+                            </button>
+                            <button class="btn btn-warning" onclick="transferClient()" style="margin: 10px;">
+                                <i class="fas fa-exchange-alt me-2"></i>
+                                Transfer Client
+                            </button>
+                        </div>
+                    </div>
+                    <?php else: ?>
+                    <div class="current-client">
+                        <div class="text-muted">
+                            <i class="fas fa-clock fa-4x mb-3" style="color: #ccc;"></i>
+                            <h5>No Client Being Served</h5>
+                            <p>Ready to call the next client</p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- Next Client -->
+            <div class="col-lg-6">
+                <div class="call-card">
+                    <h4 class="mb-4">
+                        <i class="fas fa-forward me-2"></i>
+                        Next in Queue
+                    </h4>
+
+                    <?php if ($nextTicket): ?>
+                    <div class="current-client">
+                        <div class="ticket-display text-secondary">NUMBER <?php echo htmlspecialchars($nextTicket['queue_position']); ?></div>
+                        <small class="text-muted">Ticket: <?php echo htmlspecialchars($nextTicket['ticket_number']); ?></small>
+                        <div class="client-info">
+                            <strong><?php echo htmlspecialchars($nextTicket['visitor_name']); ?></strong><br>
+                            <small class="text-muted">Waiting: <?php echo $nextTicket['wait_time']; ?> minutes</small>
+                        </div>
+                        <button class="btn-call-large" onclick="callNextClient()">
+                            <i class="fas fa-bell me-3"></i>
+                            Call Next Client
+                        </button>
+                    </div>
+                    <?php else: ?>
+                    <div class="current-client">
+                        <div class="text-muted">
+                            <i class="fas fa-check-circle fa-4x mb-3" style="color: #ff7b00;"></i>
+                            <h5>No Clients Waiting</h5>
+                            <p>All certificate applications are up to date!</p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="call-card">
+            <h4 class="mb-4">
+                <i class="fas fa-bolt me-2"></i>
+                Quick Actions
+            </h4>
+
+            <div class="row text-center">
+                <div class="col-md-3 mb-3">
+                    <button class="btn btn-outline-warning btn-lg w-100" onclick="callNextClient()">
+                        <i class="fas fa-bell d-block mb-2" style="font-size: 2rem;"></i>
+                        Call Next
+                    </button>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <button class="btn btn-outline-primary btn-lg w-100" onclick="viewQueue()">
+                        <i class="fas fa-list d-block mb-2" style="font-size: 2rem;"></i>
+                        View Queue
+                    </button>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <button class="btn btn-outline-secondary btn-lg w-100" onclick="transferOptions()">
+                        <i class="fas fa-exchange-alt d-block mb-2" style="font-size: 2rem;"></i>
+                        Transfer
+                    </button>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <button class="btn btn-outline-info btn-lg w-100" onclick="viewReports()">
+                        <i class="fas fa-chart-bar d-block mb-2" style="font-size: 2rem;"></i>
+                        Reports
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Menu Toggle -->
+    <button class="btn d-lg-none position-fixed" style="top: 20px; left: 20px; z-index: 1001; background: var(--certificate-orange); color: white;" onclick="toggleSidebar()">
+        <i class="fas fa-bars"></i>
+    </button>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function callNextClient() {
+            if (confirm('Call the next client in certificate queue?')) {
+                fetch('ajax/call_next_certificate.php', { method: 'POST' })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            showAlert('Client called successfully!', 'success');
+                            setTimeout(() => location.reload(), 1000);
+                        } else {
+                            showAlert(data.message || 'Error calling next client', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        showAlert('Network error occurred', 'error');
+                        console.error('Error:', error);
+                    });
+            }
+        }
+
+        function completeService() {
+            if (confirm('Mark current client as completed?')) {
+                fetch('ajax/complete_certificate.php', { method: 'POST' })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            showAlert('Certificate authentication completed successfully!', 'success');
+                            setTimeout(() => location.reload(), 1000);
+                        } else {
+                            showAlert(data.message || 'Error completing authentication', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        showAlert('Network error occurred', 'error');
+                        console.error('Error:', error);
+                    });
+            }
+        }
+
+        function transferClient() {
+            window.location.href = 'transfer_d.php';
+        }
+
+        function viewQueue() {
+            window.location.href = 'queue_d.php';
+        }
+
+        function transferOptions() {
+            window.location.href = 'transfer_d.php';
+        }
+
+        function viewReports() {
+            window.location.href = 'reports_d.php';
+        }
+
+        function showAlert(message, type = 'info') {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info'} alert-dismissible fade show position-fixed`;
+            alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; max-width: 400px;';
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(alertDiv);
+
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('show');
+        }
+
+        // Update last updated time
+        function updateLastUpdated() {
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+        }
+
+        // Auto-refresh every 30 seconds
+        setInterval(updateLastUpdated, 1000);
+        setInterval(() => {
+            location.reload();
+        }, 30000);
+    </script>
+</body>
+</html>

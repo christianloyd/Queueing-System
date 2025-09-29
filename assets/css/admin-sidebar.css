@@ -1,0 +1,136 @@
+/* Admin Sidebar Styles */
+:root {
+    --primary-color: #4FC3F7;
+    --secondary-color: #B2F1F9;
+    --accent-color: #81E6D9;
+}
+
+.sidebar {
+    background: #2196F3;
+    min-height: 100vh;
+    box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 280px;
+    z-index: 1000;
+    transition: all 0.3s ease;
+}
+
+.sidebar-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.sidebar-nav {
+    flex: 1;
+    padding-bottom: 20px;
+}
+
+.sidebar-footer {
+    margin-top: auto;
+    padding: 20px 15px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    display: block; /* Always visible */
+}
+
+.sidebar .nav-link {
+    color: white;
+    padding: 15px 20px;
+    margin: 5px 15px;
+    border-radius: 10px;
+    transition: all 0.3s ease;
+    border: none;
+}
+
+.sidebar .nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: var(--accent-color);
+    transform: translateX(5px);
+}
+
+.sidebar .nav-link.active {
+    background-color: var(--secondary-color);
+    color: #333;
+    font-weight: 600;
+}
+
+.sidebar .nav-link i {
+    margin-right: 10px;
+    width: 20px;
+}
+
+.brand-logo {
+    padding: 30px 20px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    margin-bottom: 20px;
+}
+
+.brand-logo img {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-bottom: 15px;
+    border: 3px solid var(--accent-color);
+    box-shadow: 0 4px 15px rgba(129, 230, 217, 0.3);
+}
+
+.brand-text {
+    color: var(--accent-color);
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin: 8px 0;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    letter-spacing: 0.02em;
+    font-family: 'Arial Black', 'Helvetica', sans-serif;
+    text-align: center;
+    line-height: 1.2;
+}
+
+.logout-btn {
+    background-color: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    width: 100%;
+    transition: all 0.3s ease;
+}
+
+.logout-btn:hover {
+    background-color: rgba(255,255,255,0.2);
+    color: white;
+    transform: translateY(-1px);
+}
+
+/* Responsive Styles */
+@media (max-width: 768px) {
+    .sidebar {
+        left: -280px;
+        width: 280px;
+        transition: left 0.3s ease;
+    }
+    
+    .sidebar.show {
+        left: 0;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+    .sidebar {
+        width: 260px;
+    }
+}
+
+@media (min-width: 1025px) {
+    .sidebar {
+        width: 280px;
+    }
+}
