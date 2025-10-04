@@ -1151,4 +1151,207 @@ function completeCertificateService($staff_id) {
         return ['success' => false, 'message' => 'System error occurred'];
     }
 }
+
+/**
+ * QUEUE ENGINE MANAGEMENT FUNCTIONS
+ */
+
+/**
+ * Get queue algorithm settings from database
+ */
+function getQueueSettings() {
+    try {
+        $db = getDB();
+
+        $stmt = $db->query("
+            SELECT setting_key, setting_value
+            FROM system_settings
+            WHERE setting_key IN ('queue_algorithm', 'max_queue_length', 'auto_assignment', 'avg_service_time')
+        ");
+
+        $settings = [];
+        while ($row = $stmt->fetch()) {
+            $settings[$row['setting_key']] = $row['setting_value'];
+        }
+
+        return [
+            'algorithm' => $settings['queue_algorithm'] ?? 'fifo',
+            'max_queue_length' => (int)($settings['max_queue_length'] ?? 100),
+            'auto_assignment' => (bool)($settings['auto_assignment'] ?? true),
+            'avg_service_time' => (int)($settings['avg_service_time'] ?? 5)
+        ];
+
+    } catch (Exception $e) {
+        error_log("Error getting queue settings: " . $e->getMessage());
+        return [
+            'algorithm' => 'fifo',
+            'max_queue_length' => 100,
+            'auto_assignment' => true,
+            'avg_service_time' => 5
+        ];
+    }
+}
+
+/**
+ * Get service routing rules from database
+ */
+function getServiceRoutingRules() {
+    try {
+        $db = getDB();
+
+        $stmt = $db->query("
+            SELECT
+                srr.id,
+                srr.service_id,
+                srr.priority,
+                srr.teller_assignments,
+                srr.is_active,
+                s.name as service_name,
+                s.ticket_prefix,
+                s.description
+            FROM service_routing_rules srr
+            INNER JOIN services s ON srr.service_id = s.id
+            WHERE srr.is_active = 1 AND s.is_active = 1
+            ORDER BY s.name ASC
+        ");
+
+        return $stmt->fetchAll();
+
+    } catch (Exception $e) {
+        error_log("Error getting service routing rules: " . $e->getMessage());
+        return [];
+    }
+}
+
+/**
+ * Get routing rule by ID
+ */
+function getRoutingRuleById($ruleId) {
+    try {
+        $db = getDB();
+
+        $stmt = $db->prepare("
+            SELECT
+                srr.*,
+                s.name as service_name
+            FROM service_routing_rules srr
+            INNER JOIN services s ON srr.service_id = s.id
+            WHERE srr.id = ?
+        ");
+        $stmt->execute([$ruleId]);
+
+        return $stmt->fetch();
+
+    } catch (Exception $e) {
+        error_log("Error getting routing rule: " . $e->getMessage());
+        return null;
+    }
+}
+
+/**
+ * Save queue settings to database
+ */
+function saveQueueSettings($data) {
+    try {
+        $db = getDB();
+        $db->beginTransaction();
+
+        $stmt = $db->prepare("
+            INSERT INTO system_settings (setting_key, setting_value, updated_at)
+            VALUES (?, ?, NOW())
+            ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()
+        ");
+
+        $stmt->execute(['queue_algorithm', $data['algorithm']]);
+        $stmt->execute(['max_queue_length', $data['max_queue_length']]);
+        $stmt->execute(['auto_assignment', !empty($data['auto_assignment']) ? '1' : '0']);
+        $stmt->execute(['avg_service_time', $data['avg_service_time']]);
+
+        $db->commit();
+        return ['success' => true, 'message' => 'Queue settings saved successfully'];
+
+    } catch (Exception $e) {
+        $db->rollBack();
+        error_log("Error saving queue settings: " . $e->getMessage());
+        return ['success' => false, 'message' => 'Failed to save queue settings'];
+    }
+}
+
+/**
+ * Save routing rule (create or update)
+ */
+function saveRoutingRule($data) {
+    try {
+        $db = getDB();
+
+        if (!empty($data['id'])) {
+            // Update existing rule
+            $stmt = $db->prepare("
+                UPDATE service_routing_rules
+                SET priority = ?,
+                    teller_assignments = ?,
+                    updated_at = NOW()
+                WHERE id = ?
+            ");
+            $stmt->execute([
+                $data['priority'],
+                $data['teller_assignments'],
+                $data['id']
+            ]);
+        } else {
+            // Insert new rule
+            $stmt = $db->prepare("
+                INSERT INTO service_routing_rules
+                (service_id, priority, teller_assignments, is_active, created_at)
+                VALUES (?, ?, ?, 1, NOW())
+            ");
+            $stmt->execute([
+                $data['service_id'],
+                $data['priority'],
+                $data['teller_assignments']
+            ]);
+        }
+
+        return ['success' => true, 'message' => 'Routing rule saved successfully'];
+
+    } catch (Exception $e) {
+        error_log("Error saving routing rule: " . $e->getMessage());
+        return ['success' => false, 'message' => 'Failed to save routing rule'];
+    }
+}
+
+/**
+ * Delete routing rule
+ */
+function deleteRoutingRule($ruleId) {
+    try {
+        $db = getDB();
+
+        // Soft delete
+        $stmt = $db->prepare("
+            UPDATE service_routing_rules
+            SET is_active = 0, updated_at = NOW()
+            WHERE id = ?
+        ");
+        $stmt->execute([$ruleId]);
+
+        return ['success' => true, 'message' => 'Routing rule deleted successfully'];
+
+    } catch (Exception $e) {
+        error_log("Error deleting routing rule: " . $e->getMessage());
+        return ['success' => false, 'message' => 'Failed to delete routing rule'];
+    }
+}
+
+/**
+ * Get available algorithms
+ */
+function getAvailableAlgorithms() {
+    return [
+        'fifo' => 'First In First Out (FIFO)',
+        'priority' => 'Priority Based',
+        'shortest_job' => 'Shortest Job First',
+        'round_robin' => 'Round Robin'
+    ];
+}
 ?>
