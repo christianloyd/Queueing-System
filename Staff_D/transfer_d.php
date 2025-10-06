@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['transfer_client'])) {
     $visitor_id = $_POST['visitor_id'];
     $new_service = $_POST['new_service'];
 
-    $result = transferClient($visitor_id, $new_service, $staff_id);
+    $result = transferClient($visitor_id, $new_service, null, $staff_id);
 
     if ($result['success']) {
         $message = $result['message'];
@@ -35,12 +35,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['transfer_client'])) {
 }
 
 // Get current and serving clients for certificate
-$currentQueue = getCurrentQueue('certificate');
+$currentQueue = getCurrentQueue('certificate', $staff_id);
 $servingClients = getCertificateQueueList(10);
 
-// Filter only serving and waiting clients for transfer
+// Filter only serving and completed clients for transfer
 $transferableClients = array_filter($servingClients, function($client) {
-    return in_array($client['status'], ['serving', 'waiting']);
+    return in_array($client['status'], ['serving', 'completed']);
 });
 ?>
 <!DOCTYPE html>
@@ -326,7 +326,7 @@ $transferableClients = array_filter($servingClients, function($client) {
                     <div class="text-center text-muted py-4">
                         <i class="fas fa-users fa-3x mb-3" style="color: #ccc;"></i>
                         <h5>No Clients Available for Transfer</h5>
-                        <p>No clients are currently waiting or being served in certificate queue.</p>
+                        <p>Only serving or completed clients can be transferred to other services.</p>
                     </div>
                     <?php else: ?>
                         <?php foreach ($transferableClients as $client): ?>

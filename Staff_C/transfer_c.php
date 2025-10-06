@@ -15,25 +15,33 @@ if (!isset($_SESSION['user_id']) || !isset($_SESSION['role']) || $_SESSION['role
 $staff_name = $_SESSION['full_name'] ?? 'Staff C';
 $staff_id = $_SESSION['user_id'];
 
-// Get current client being served
-$currentQueue = getCurrentQueue('registration');
+// Handle transfer request
+$message = '';
+$messageType = '';
 
-// Handle transfer submission
-$transferMessage = '';
-$transferSuccess = false;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['transfer_client'])) {
+    $visitor_id = $_POST['visitor_id'];
+    $new_service = $_POST['new_service'];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['transfer_to'])) {
-    $transferTo = $_POST['transfer_to'];
-    $reason = $_POST['reason'] ?? '';
+    $result = transferClient($visitor_id, $new_service, null, $staff_id);
 
-    if ($currentQueue) {
-        // Transfer logic here
-        $transferSuccess = true;
-        $transferMessage = "Client successfully transferred to " . htmlspecialchars($transferTo);
+    if ($result['success']) {
+        $message = $result['message'];
+        $messageType = 'success';
     } else {
-        $transferMessage = "No client is currently being served";
+        $message = $result['message'];
+        $messageType = 'error';
     }
 }
+
+// Get current and serving clients for registration
+$currentQueue = getCurrentQueue('registration', $staff_id);
+$servingClients = getRegistrationQueueList(10);
+
+// Filter only serving and completed clients for transfer
+$transferableClients = array_filter($servingClients, function($client) {
+    return in_array($client['status'], ['serving', 'completed']);
+});
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -48,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['transfer_to'])) {
             --registration-purple: #6f42c1;
             --registration-accent: #8e5ad8;
             --bg-light: #f8f9fa;
+            --border-light: #e9ecef;
         }
 
         body {
@@ -110,11 +119,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['transfer_to'])) {
 
         .transfer-card {
             background: white;
-            border-radius: 20px;
-            padding: 40px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.1);
-            max-width: 800px;
-            margin: 0 auto;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        .client-card {
+            background: white;
+            border: 2px solid var(--border-light);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .client-card:hover {
+            border-color: var(--registration-purple);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+
+        .client-card.selected {
+            border-color: var(--registration-purple);
+            background: rgba(111, 66, 193, 0.1);
         }
 
         .client-info-box {
@@ -144,69 +173,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['transfer_to'])) {
             margin-bottom: 10px;
         }
 
-        .station-option {
-            display: flex;
-            align-items: center;
-            padding: 15px;
-            border: 2px solid #e9ecef;
-            border-radius: 10px;
+        .service-option {
+            background: white;
+            border: 2px solid var(--border-light);
+            border-radius: 15px;
+            padding: 20px;
             margin-bottom: 15px;
-            cursor: pointer;
+            text-align: center;
             transition: all 0.3s ease;
+            cursor: pointer;
         }
 
-        .station-option:hover {
+        .service-option:hover {
             border-color: var(--registration-purple);
-            background: rgba(111, 66, 193, 0.05);
+            transform: translateY(-2px);
         }
 
-        .station-option input[type="radio"] {
-            margin-right: 15px;
-            width: 20px;
-            height: 20px;
+        .service-option.selected {
+            border-color: var(--registration-purple);
+            background: rgba(111, 66, 193, 0.1);
         }
 
-        .station-icon {
-            width: 50px;
-            height: 50px;
-            background: var(--registration-purple);
-            color: white;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-right: 15px;
-        }
-
-        .station-details {
-            flex-grow: 1;
-        }
-
-        .station-title {
-            font-weight: 600;
-            color: #333;
-        }
-
-        .station-desc {
-            font-size: 0.9rem;
-            color: #666;
+        .service-icon {
+            font-size: 2rem;
+            color: var(--registration-purple);
+            margin-bottom: 10px;
         }
 
         .btn-transfer {
             background: linear-gradient(135deg, var(--registration-purple) 0%, var(--registration-accent) 100%);
             border: none;
             color: white;
-            padding: 15px 40px;
+            padding: 15px 30px;
             border-radius: 50px;
             font-weight: 600;
             font-size: 1.1rem;
             transition: all 0.3s ease;
+            width: 100%;
         }
 
         .btn-transfer:hover {
             transform: translateY(-2px);
             box-shadow: 0 8px 25px rgba(111, 66, 193, 0.4);
             color: white;
+        }
+
+        .btn-transfer:disabled {
+            background: #ccc;
+            transform: none;
+            box-shadow: none;
         }
 
         .no-client {
@@ -287,123 +302,217 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['transfer_to'])) {
     <div class="main-content">
         <!-- Page Header -->
         <div class="page-header">
-            <h2><i class="fas fa-exchange-alt me-2"></i>Transfer Client</h2>
-            <p class="mb-0 opacity-75">Transfer current client to another service station</p>
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1">
+                        <i class="fas fa-exchange-alt me-2"></i>
+                        Transfer Client to Different Service
+                    </h2>
+                    <p class="mb-0 opacity-75">Move clients between different service queues</p>
+                </div>
+                <div class="text-end">
+                    <small>Station C - Initial Registration</small><br>
+                    <small>Transfer available clients to other services</small>
+                </div>
+            </div>
         </div>
 
-        <?php if ($transferMessage): ?>
-        <div class="alert alert-<?php echo $transferSuccess ? 'success' : 'danger'; ?> alert-dismissible fade show">
-            <?php echo $transferMessage; ?>
+        <?php if ($message): ?>
+        <div class="alert alert-<?php echo $messageType === 'success' ? 'success' : 'danger'; ?> alert-dismissible fade show">
+            <i class="fas fa-<?php echo $messageType === 'success' ? 'check-circle' : 'exclamation-triangle'; ?> me-2"></i>
+            <?php echo htmlspecialchars($message); ?>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
         <?php endif; ?>
 
-        <div class="transfer-card">
-            <?php if ($currentQueue): ?>
-                <!-- Current Client Info -->
-                <div class="client-info-box">
-                    <div class="ticket-number">NUMBER <?php echo htmlspecialchars($currentQueue['queue_position']); ?></div>
-                    <small class="text-muted d-block mb-2">Ticket: <?php echo htmlspecialchars($currentQueue['ticket_number']); ?></small>
-                    <div class="client-name"><?php echo htmlspecialchars($currentQueue['visitor_name']); ?></div>
-                    <p class="text-muted mb-0 mt-2">Initial Registration for New Profession</p>
+        <div class="row">
+            <!-- Step 1: Select Client -->
+            <div class="col-lg-6">
+                <div class="transfer-card">
+                    <h4 class="mb-4">
+                        <i class="fas fa-user-check me-2"></i>
+                        Step 1: Select Client to Transfer
+                    </h4>
+
+                    <?php if (empty($transferableClients)): ?>
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-users fa-3x mb-3" style="color: #ccc;"></i>
+                        <h5>No Clients Available for Transfer</h5>
+                        <p>Only serving or completed clients can be transferred to other services.</p>
+                    </div>
+                    <?php else: ?>
+                        <?php foreach ($transferableClients as $client): ?>
+                        <div class="client-card" onclick="selectClient(<?php echo $client['id']; ?>, '<?php echo htmlspecialchars($client['queue_position']); ?>', '<?php echo htmlspecialchars($client['full_name']); ?>')">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">
+                                        <strong>NUMBER <?php echo htmlspecialchars($client['queue_position']); ?></strong>
+                                        - <?php echo htmlspecialchars($client['full_name']); ?>
+                                    </h6>
+                                    <small class="text-muted">Ticket: <?php echo htmlspecialchars($client['ticket_number']); ?></small>
+                                    <small class="text-muted">
+                                        <?php echo htmlspecialchars($client['profession']); ?> |
+                                        Status: <?php echo htmlspecialchars($client['status_label']); ?>
+                                    </small>
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge bg-<?php echo $client['status'] === 'serving' ? 'primary' : 'warning'; ?>">
+                                        <?php echo ucfirst($client['status']); ?>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </div>
+            </div>
 
-                <!-- Transfer Form -->
-                <form method="POST" action="" onsubmit="return confirmTransfer()">
-                    <h5 class="mb-4">
-                        <i class="fas fa-map-marked-alt me-2"></i>
-                        Select Transfer Destination
-                    </h5>
+            <!-- Step 2: Select Destination Service -->
+            <div class="col-lg-6">
+                <div class="transfer-card">
+                    <h4 class="mb-4">
+                        <i class="fas fa-arrow-right me-2"></i>
+                        Step 2: Select Destination Service
+                    </h4>
 
-                    <div class="mb-4">
-                        <label class="station-option">
-                            <input type="radio" name="transfer_to" value="Staff_A" required>
-                            <div class="station-icon">
-                                <i class="fas fa-file-signature"></i>
+                    <form method="POST" id="transferForm">
+                        <input type="hidden" name="visitor_id" id="selectedClientId">
+
+                        <div class="service-option" onclick="selectService('examination')">
+                            <input type="radio" name="new_service" value="examination" style="display: none;">
+                            <div class="service-icon">
+                                <i class="fas fa-graduation-cap"></i>
                             </div>
-                            <div class="station-details">
-                                <div class="station-title">Station A - Comprehensive Review</div>
-                                <div class="station-desc">For comprehensive application review and processing</div>
-                            </div>
-                        </label>
+                            <h6>Application for Examination</h6>
+                            <small class="text-muted">Transfer to Staff A - Examination Queue</small>
+                        </div>
 
-                        <label class="station-option">
-                            <input type="radio" name="transfer_to" value="Staff_B" required>
-                            <div class="station-icon">
+                        <div class="service-option" onclick="selectService('renewal')">
+                            <input type="radio" name="new_service" value="renewal" style="display: none;">
+                            <div class="service-icon">
                                 <i class="fas fa-sync-alt"></i>
                             </div>
-                            <div class="station-details">
-                                <div class="station-title">Station B - Renewal Processing</div>
-                                <div class="station-desc">For renewal applications and updates</div>
+                            <h6>License Renewal</h6>
+                            <small class="text-muted">Transfer to Staff B - License Renewal Queue</small>
+                        </div>
+
+                        <div class="service-option" onclick="selectService('certificate')">
+                            <input type="radio" name="new_service" value="certificate" style="display: none;">
+                            <div class="service-icon">
+                                <i class="fas fa-certificate"></i>
                             </div>
-                        </label>
+                            <h6>Certificate & Authentication</h6>
+                            <small class="text-muted">Transfer to Staff D - Certificate Queue</small>
+                        </div>
 
-                        <label class="station-option">
-                            <input type="radio" name="transfer_to" value="Front_Desk" required>
-                            <div class="station-icon">
-                                <i class="fas fa-info-circle"></i>
-                            </div>
-                            <div class="station-details">
-                                <div class="station-title">Front Desk - Information</div>
-                                <div class="station-desc">For general inquiries and assistance</div>
-                            </div>
-                        </label>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label">
-                            <i class="fas fa-comment-dots me-2"></i>
-                            Transfer Reason (Optional)
-                        </label>
-                        <textarea class="form-control" name="reason" rows="3" placeholder="Enter reason for transfer..."></textarea>
-                    </div>
-
-                    <div class="d-flex gap-3 justify-content-center">
-                        <button type="submit" class="btn-transfer">
-                            <i class="fas fa-paper-plane me-2"></i>
-                            Transfer Client
-                        </button>
-                        <a href="dashboard_c.php" class="btn btn-outline-secondary px-4 py-2 rounded-pill">
-                            <i class="fas fa-times me-2"></i>
-                            Cancel
-                        </a>
-                    </div>
-                </form>
-
-            <?php else: ?>
-                <div class="no-client">
-                    <i class="fas fa-user-slash"></i>
-                    <h4>No Client Being Served</h4>
-                    <p class="text-muted mb-4">There is no client currently being served to transfer</p>
-                    <a href="call_next_c.php" class="btn btn-primary rounded-pill px-4">
-                        <i class="fas fa-bell me-2"></i>
-                        Call Next Client
-                    </a>
+                        <div class="mt-4">
+                            <button type="submit" name="transfer_client" class="btn-transfer" id="transferBtn" disabled>
+                                <i class="fas fa-exchange-alt me-2"></i>
+                                Transfer Client
+                            </button>
+                        </div>
+                    </form>
                 </div>
-            <?php endif; ?>
+
+                <!-- Transfer Summary -->
+                <div class="transfer-card" id="transferSummary" style="display: none;">
+                    <h5 class="mb-3">
+                        <i class="fas fa-clipboard-check me-2"></i>
+                        Transfer Summary
+                    </h5>
+                    <div class="bg-light p-3 rounded">
+                        <div class="row">
+                            <div class="col-sm-6">
+                                <strong>Client:</strong><br>
+                                <span id="summaryClient">-</span>
+                            </div>
+                            <div class="col-sm-6">
+                                <strong>Destination:</strong><br>
+                                <span id="summaryDestination">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
     <script>
-        function confirmTransfer() {
-            const selectedStation = document.querySelector('input[name="transfer_to"]:checked');
-            if (selectedStation) {
-                return confirm(`Are you sure you want to transfer this client to ${selectedStation.value}?`);
-            }
-            return false;
+        let selectedClient = null;
+        let selectedService = null;
+
+        function selectClient(id, queueNumber, name) {
+            // Remove previous selection
+            document.querySelectorAll('.client-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            // Select current client
+            event.currentTarget.classList.add('selected');
+
+            selectedClient = { id, queueNumber, name };
+            document.getElementById('selectedClientId').value = id;
+
+            updateTransferButton();
+            updateSummary();
         }
 
-        // Add visual feedback when selecting station
-        document.querySelectorAll('.station-option').forEach(option => {
-            option.addEventListener('click', function() {
-                document.querySelectorAll('.station-option').forEach(o => {
-                    o.style.borderColor = '#e9ecef';
-                    o.style.background = 'white';
-                });
-                this.style.borderColor = 'var(--registration-purple)';
-                this.style.background = 'rgba(111, 66, 193, 0.05)';
+        function selectService(service) {
+            // Remove previous selection
+            document.querySelectorAll('.service-option').forEach(option => {
+                option.classList.remove('selected');
+                option.querySelector('input').checked = false;
             });
+
+            // Select current service
+            event.currentTarget.classList.add('selected');
+            event.currentTarget.querySelector('input').checked = true;
+
+            selectedService = service;
+            updateTransferButton();
+            updateSummary();
+        }
+
+        function updateTransferButton() {
+            const transferBtn = document.getElementById('transferBtn');
+            if (selectedClient && selectedService) {
+                transferBtn.disabled = false;
+            } else {
+                transferBtn.disabled = true;
+            }
+        }
+
+        function updateSummary() {
+            const summaryDiv = document.getElementById('transferSummary');
+            const summaryClient = document.getElementById('summaryClient');
+            const summaryDestination = document.getElementById('summaryDestination');
+
+            if (selectedClient && selectedService) {
+                summaryDiv.style.display = 'block';
+                summaryClient.textContent = `NUMBER ${selectedClient.queueNumber} - ${selectedClient.name}`;
+
+                const serviceNames = {
+                    'examination': 'Application for Examination (Staff A)',
+                    'renewal': 'License Renewal (Staff B)',
+                    'certificate': 'Certificate & Authentication (Staff D)'
+                };
+
+                summaryDestination.textContent = serviceNames[selectedService] || selectedService;
+            } else {
+                summaryDiv.style.display = 'none';
+            }
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('show');
+        }
+
+        // Form submission confirmation
+        document.getElementById('transferForm').addEventListener('submit', function(e) {
+            if (!confirm(`Are you sure you want to transfer NUMBER ${selectedClient.queueNumber} to ${selectedService} service?`)) {
+                e.preventDefault();
+            }
         });
     </script>
 </body>

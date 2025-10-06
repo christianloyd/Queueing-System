@@ -15,8 +15,8 @@ if (!isset($_SESSION['user_id']) || !isset($_SESSION['role']) || $_SESSION['role
 $staff_name = $_SESSION['full_name'] ?? 'Staff B';
 $staff_id = $_SESSION['user_id'];
 
-// Get real queue data
-$currentQueue = getCurrentQueue('renewal');
+// Get real queue data - filtered by THIS staff member
+$currentQueue = getCurrentQueue('renewal', $staff_id);
 $renewalStats = getRenewalQueueStats();
 $nextTicket = getNextRenewalTicket();
 $queueList = getRenewalQueueList(15);

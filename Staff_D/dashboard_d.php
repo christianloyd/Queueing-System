@@ -15,8 +15,8 @@ if (!isset($_SESSION['user_id']) || !isset($_SESSION['role']) || $_SESSION['role
 $staff_name = $_SESSION['full_name'] ?? 'Staff D';
 $staff_id = $_SESSION['user_id'];
 
-// Get real queue data
-$currentQueue = getCurrentQueue('certificate');
+// Get real queue data - filtered by THIS staff member
+$currentQueue = getCurrentQueue('certificate', $staff_id);
 $certificateStats = getCertificateQueueStats();
 $nextTicket = getNextCertificateTicket();
 $queueList = getCertificateQueueList(15);

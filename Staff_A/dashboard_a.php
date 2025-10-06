@@ -15,8 +15,8 @@ if (!isset($_SESSION['user_id']) || !isset($_SESSION['role']) || $_SESSION['role
 $staff_name = $_SESSION['full_name'] ?? 'Staff A';
 $staff_id = $_SESSION['user_id'];
 
-// Get real queue data
-$currentQueue = getCurrentQueue('examination');
+// Get real queue data - filtered by THIS staff member
+$currentQueue = getCurrentQueue('examination', $staff_id);
 $examStats = getExamQueueStats();
 $nextTicket = getNextExamTicket();
 $queueList = getExamQueueList(15);

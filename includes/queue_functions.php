@@ -76,23 +76,42 @@ function getExamQueueStats() {
 }
 
 /**
- * Get current visitor being served in examination
+ * Get current visitor being served by THIS staff member
+ * Updated to filter by assigned staff ID
  */
-function getCurrentQueue($service_type) {
+function getCurrentQueue($service_type, $staff_id = null) {
     try {
         $db = getDB();
 
-        $stmt = $db->prepare("
-            SELECT v.*, u.first_name as staff_first_name, u.last_name as staff_last_name
-            FROM visitors v
-            LEFT JOIN users u ON v.assigned_staff_id = u.user_id
-            WHERE v.service_type = ?
-            AND DATE(v.created_at) = CURDATE()
-            AND v.status = 'serving'
-            ORDER BY v.served_at DESC
-            LIMIT 1
-        ");
-        $stmt->execute([$service_type]);
+        // If staff_id is provided, only get THEIR current client
+        // If not provided, get ANY serving client for that service (for monitors/displays)
+        if ($staff_id) {
+            $stmt = $db->prepare("
+                SELECT v.*, u.first_name as staff_first_name, u.last_name as staff_last_name
+                FROM visitors v
+                LEFT JOIN users u ON v.assigned_staff_id = u.user_id
+                WHERE v.service_type = ?
+                AND v.assigned_staff_id = ?
+                AND DATE(v.created_at) = CURDATE()
+                AND v.status = 'serving'
+                ORDER BY v.served_at DESC
+                LIMIT 1
+            ");
+            $stmt->execute([$service_type, $staff_id]);
+        } else {
+            $stmt = $db->prepare("
+                SELECT v.*, u.first_name as staff_first_name, u.last_name as staff_last_name
+                FROM visitors v
+                LEFT JOIN users u ON v.assigned_staff_id = u.user_id
+                WHERE v.service_type = ?
+                AND DATE(v.created_at) = CURDATE()
+                AND v.status = 'serving'
+                ORDER BY v.served_at DESC
+                LIMIT 1
+            ");
+            $stmt->execute([$service_type]);
+        }
+
         $result = $stmt->fetch();
 
         if ($result) {
@@ -170,13 +189,44 @@ function getExamQueueList($limit = 10) {
 
 /**
  * Call next client in examination queue
+ * Auto-completes any current serving client before calling next
  */
 function callNextExamClient($staff_id) {
     try {
         $db = getDB();
         $db->beginTransaction();
 
-        // Get the next waiting client
+        // Step 1: Auto-complete any current serving client
+        $stmt = $db->prepare("
+            SELECT * FROM visitors
+            WHERE service_type = 'examination'
+            AND DATE(created_at) = CURDATE()
+            AND status = 'serving'
+            AND assigned_staff_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$staff_id]);
+        $currentClient = $stmt->fetch();
+
+        if ($currentClient) {
+            // Mark current client as completed
+            $stmt = $db->prepare("
+                UPDATE visitors
+                SET status = 'completed',
+                    completed_at = NOW()
+                WHERE id = ?
+            ");
+            $stmt->execute([$currentClient['id']]);
+
+            // Log completion
+            logUserActivity($staff_id, 'queue_action', $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '', [
+                'action' => 'auto_complete_on_call_next',
+                'ticket_number' => $currentClient['ticket_number'],
+                'visitor_name' => $currentClient['full_name']
+            ]);
+        }
+
+        // Step 2: Get the next waiting client
         $stmt = $db->prepare("
             SELECT * FROM visitors
             WHERE service_type = 'examination'
@@ -193,7 +243,7 @@ function callNextExamClient($staff_id) {
             return ['success' => false, 'message' => 'No clients waiting in queue'];
         }
 
-        // Update client status to serving
+        // Step 3: Update next client status to serving
         $stmt = $db->prepare("
             UPDATE visitors
             SET status = 'serving',
@@ -214,7 +264,8 @@ function callNextExamClient($staff_id) {
         return [
             'success' => true,
             'message' => 'Client called successfully',
-            'ticket' => $nextClient
+            'ticket' => $nextClient,
+            'previous_completed' => $currentClient ? true : false
         ];
 
     } catch (Exception $e) {
@@ -346,9 +397,13 @@ function getCurrentServingAll() {
 }
 
 /**
- * Transfer client to different service/staff
+ * Transfer client to different service OR different staff
+ *
+ * Two types of transfers:
+ * 1. SERVICE TRANSFER: Completed client → different service (gets new ticket)
+ * 2. STAFF TRANSFER: Waiting/Serving client → same service, different staff (keeps ticket)
  */
-function transferClient($visitor_id, $new_service_type, $staff_id) {
+function transferClient($visitor_id, $new_service_type, $new_staff_id, $current_staff_id) {
     try {
         $db = getDB();
         $db->beginTransaction();
@@ -363,40 +418,132 @@ function transferClient($visitor_id, $new_service_type, $staff_id) {
             return ['success' => false, 'message' => 'Visitor not found'];
         }
 
-        // Update visitor service type and reset to waiting
-        $stmt = $db->prepare("
-            UPDATE visitors
-            SET service_type = ?,
-                status = 'waiting',
-                assigned_staff_id = NULL,
-                served_at = NULL
-            WHERE id = ?
-        ");
-        $stmt->execute([$new_service_type, $visitor_id]);
+        // Determine transfer type
+        $isSameService = ($visitor['service_type'] === $new_service_type);
 
-        // Update queue position for new service
-        $stmt = $db->prepare("
-            SELECT COALESCE(MAX(queue_position), 0) + 1 as new_position
-            FROM visitors
-            WHERE service_type = ? AND DATE(created_at) = CURDATE()
-        ");
-        $stmt->execute([$new_service_type]);
-        $new_position = $stmt->fetch()['new_position'];
+        // TYPE 1: STAFF TRANSFER (Same service, different staff)
+        if ($isSameService && $new_staff_id) {
+            // Can transfer waiting or serving clients to another staff
+            if (!in_array($visitor['status'], ['waiting', 'serving'])) {
+                $db->rollBack();
+                return ['success' => false, 'message' => 'Can only transfer waiting or serving clients to another staff'];
+            }
 
-        $stmt = $db->prepare("UPDATE visitors SET queue_position = ? WHERE id = ?");
-        $stmt->execute([$new_position, $visitor_id]);
+            // Simply reassign the staff
+            $stmt = $db->prepare("
+                UPDATE visitors
+                SET assigned_staff_id = ?,
+                    status = 'waiting'
+                WHERE id = ?
+            ");
+            $stmt->execute([$new_staff_id, $visitor_id]);
 
-        // Log the transfer
-        logUserActivity($staff_id, 'queue_action', $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '', [
-            'action' => 'transfer_client',
-            'ticket_number' => $visitor['ticket_number'],
-            'visitor_name' => $visitor['full_name'],
-            'from_service' => $visitor['service_type'],
-            'to_service' => $new_service_type
-        ]);
+            // Log the transfer
+            logUserActivity($current_staff_id, 'queue_action', $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '', [
+                'action' => 'transfer_to_staff',
+                'ticket_number' => $visitor['ticket_number'],
+                'visitor_name' => $visitor['full_name'],
+                'from_staff_id' => $current_staff_id,
+                'to_staff_id' => $new_staff_id
+            ]);
 
-        $db->commit();
-        return ['success' => true, 'message' => 'Client transferred successfully'];
+            $db->commit();
+            return [
+                'success' => true,
+                'message' => 'Client transferred to another staff member',
+                'transfer_type' => 'staff',
+                'ticket_number' => $visitor['ticket_number']
+            ];
+        }
+
+        // TYPE 2: SERVICE TRANSFER (Serving/Completed client → different service)
+        if (!$isSameService) {
+            // Can only transfer serving or completed clients to different service
+            if (!in_array($visitor['status'], ['serving', 'completed'])) {
+                $db->rollBack();
+                return ['success' => false, 'message' => 'Can only transfer serving or completed clients to a different service'];
+            }
+
+            // Get new queue position for the new service
+            $stmt = $db->prepare("
+                SELECT COALESCE(MAX(queue_position), 0) + 1 as new_position
+                FROM visitors
+                WHERE service_type = ? AND DATE(created_at) = CURDATE()
+            ");
+            $stmt->execute([$new_service_type]);
+            $new_position = $stmt->fetch()['new_position'];
+
+            // Generate new ticket number for new service
+            $servicePrefixes = [
+                'examination' => 'E',
+                'renewal' => 'R',
+                'registration' => 'N',
+                'certificate' => 'C'
+            ];
+            $prefix = $servicePrefixes[$new_service_type] ?? 'X';
+
+            // Get next ticket number for new service
+            $stmt = $db->prepare("
+                SELECT COUNT(*) + 1 as next_num
+                FROM visitors
+                WHERE service_type = ? AND DATE(created_at) = CURDATE()
+            ");
+            $stmt->execute([$new_service_type]);
+            $next_num = $stmt->fetchColumn();
+            $new_ticket = $prefix . str_pad($next_num, 3, '0', STR_PAD_LEFT);
+
+            // Service names mapping
+            $serviceNames = [
+                'examination' => 'Application for Examination',
+                'renewal' => 'License Renewal',
+                'registration' => 'Initial Registration',
+                'certificate' => 'Certificate & Authentication'
+            ];
+
+            // Update visitor - transfer to new service and reset to waiting
+            $stmt = $db->prepare("
+                UPDATE visitors
+                SET service_type = ?,
+                    service_name = ?,
+                    ticket_number = ?,
+                    queue_position = ?,
+                    status = 'waiting',
+                    assigned_staff_id = NULL,
+                    served_at = NULL,
+                    completed_at = NULL
+                WHERE id = ?
+            ");
+            $stmt->execute([
+                $new_service_type,
+                $serviceNames[$new_service_type],
+                $new_ticket,
+                $new_position,
+                $visitor_id
+            ]);
+
+            // Log the transfer
+            logUserActivity($current_staff_id, 'queue_action', $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '', [
+                'action' => 'transfer_to_service',
+                'old_ticket_number' => $visitor['ticket_number'],
+                'new_ticket_number' => $new_ticket,
+                'visitor_name' => $visitor['full_name'],
+                'from_service' => $visitor['service_type'],
+                'to_service' => $new_service_type
+            ]);
+
+            $db->commit();
+            return [
+                'success' => true,
+                'message' => 'Client transferred to different service',
+                'transfer_type' => 'service',
+                'new_ticket' => $new_ticket,
+                'new_queue_position' => $new_position
+            ];
+        }
+
+        // Invalid transfer request
+        $db->rollBack();
+        return ['success' => false, 'message' => 'Invalid transfer request'];
 
     } catch (Exception $e) {
         $db->rollBack();
@@ -545,7 +692,38 @@ function callNextRenewalClient($staff_id) {
         $db = getDB();
         $db->beginTransaction();
 
-        // Get the next waiting client
+        // Step 1: Auto-complete any current serving client
+        $stmt = $db->prepare("
+            SELECT * FROM visitors
+            WHERE service_type = 'renewal'
+            AND DATE(created_at) = CURDATE()
+            AND status = 'serving'
+            AND assigned_staff_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$staff_id]);
+        $currentClient = $stmt->fetch();
+
+        if ($currentClient) {
+            // Mark current client as completed
+            $stmt = $db->prepare("
+                UPDATE visitors
+                SET status = 'completed',
+                    completed_at = NOW()
+                WHERE id = ?
+            ");
+            $stmt->execute([$currentClient['id']]);
+
+            // Log completion
+            logUserActivity($staff_id, 'queue_action', $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '', [
+                'action' => 'auto_complete_on_call_next',
+                'service_type' => 'renewal',
+                'ticket_number' => $currentClient['ticket_number'],
+                'visitor_name' => $currentClient['full_name']
+            ]);
+        }
+
+        // Step 2: Get the next waiting client
         $stmt = $db->prepare("
             SELECT id, ticket_number, full_name, email, phone, address, profession, company,
                    service_type, service_name, queue_position, status, created_at
@@ -564,7 +742,7 @@ function callNextRenewalClient($staff_id) {
             return ['success' => false, 'message' => 'No clients waiting in renewal queue'];
         }
 
-        // Update client status to serving
+        // Step 3: Update client status to serving
         $stmt = $db->prepare("
             UPDATE visitors
             SET status = 'serving',
@@ -586,7 +764,8 @@ function callNextRenewalClient($staff_id) {
         return [
             'success' => true,
             'message' => 'Client called successfully',
-            'ticket' => $nextClient
+            'ticket' => $nextClient,
+            'previous_completed' => $currentClient ? true : false
         ];
 
     } catch (Exception $e) {
@@ -794,7 +973,38 @@ function callNextRegistrationClient($staff_id) {
         $db = getDB();
         $db->beginTransaction();
 
-        // Get the next waiting client
+        // Step 1: Auto-complete any current serving client
+        $stmt = $db->prepare("
+            SELECT * FROM visitors
+            WHERE service_type = 'registration'
+            AND DATE(created_at) = CURDATE()
+            AND status = 'serving'
+            AND assigned_staff_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$staff_id]);
+        $currentClient = $stmt->fetch();
+
+        if ($currentClient) {
+            // Mark current client as completed
+            $stmt = $db->prepare("
+                UPDATE visitors
+                SET status = 'completed',
+                    completed_at = NOW()
+                WHERE id = ?
+            ");
+            $stmt->execute([$currentClient['id']]);
+
+            // Log completion
+            logUserActivity($staff_id, 'queue_action', $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '', [
+                'action' => 'auto_complete_on_call_next',
+                'service_type' => 'registration',
+                'ticket_number' => $currentClient['ticket_number'],
+                'visitor_name' => $currentClient['full_name']
+            ]);
+        }
+
+        // Step 2: Get the next waiting client
         $stmt = $db->prepare("
             SELECT id, ticket_number, full_name, email, phone, address, profession, company,
                    service_type, service_name, queue_position, status, created_at
@@ -813,7 +1023,7 @@ function callNextRegistrationClient($staff_id) {
             return ['success' => false, 'message' => 'No clients waiting in registration queue'];
         }
 
-        // Update client status to serving
+        // Step 3: Update client status to serving
         $stmt = $db->prepare("
             UPDATE visitors
             SET status = 'serving',
@@ -835,7 +1045,8 @@ function callNextRegistrationClient($staff_id) {
         return [
             'success' => true,
             'message' => 'Client called successfully',
-            'ticket' => $nextClient
+            'ticket' => $nextClient,
+            'previous_completed' => $currentClient ? true : false
         ];
 
     } catch (Exception $e) {
@@ -1043,7 +1254,38 @@ function callNextCertificateClient($staff_id) {
         $db = getDB();
         $db->beginTransaction();
 
-        // Get the next waiting client
+        // Step 1: Auto-complete any current serving client
+        $stmt = $db->prepare("
+            SELECT * FROM visitors
+            WHERE service_type = 'certificate'
+            AND DATE(created_at) = CURDATE()
+            AND status = 'serving'
+            AND assigned_staff_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$staff_id]);
+        $currentClient = $stmt->fetch();
+
+        if ($currentClient) {
+            // Mark current client as completed
+            $stmt = $db->prepare("
+                UPDATE visitors
+                SET status = 'completed',
+                    completed_at = NOW()
+                WHERE id = ?
+            ");
+            $stmt->execute([$currentClient['id']]);
+
+            // Log completion
+            logUserActivity($staff_id, 'queue_action', $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '', [
+                'action' => 'auto_complete_on_call_next',
+                'service_type' => 'certificate',
+                'ticket_number' => $currentClient['ticket_number'],
+                'visitor_name' => $currentClient['full_name']
+            ]);
+        }
+
+        // Step 2: Get the next waiting client
         $stmt = $db->prepare("
             SELECT id, ticket_number, full_name, email, phone, address, profession, company,
                    service_type, service_name, queue_position, status, created_at
@@ -1062,7 +1304,7 @@ function callNextCertificateClient($staff_id) {
             return ['success' => false, 'message' => 'No clients waiting in certificate queue'];
         }
 
-        // Update client status to serving
+        // Step 3: Update client status to serving
         $stmt = $db->prepare("
             UPDATE visitors
             SET status = 'serving',
@@ -1084,7 +1326,8 @@ function callNextCertificateClient($staff_id) {
         return [
             'success' => true,
             'message' => 'Client called successfully',
-            'ticket' => $nextClient
+            'ticket' => $nextClient,
+            'previous_completed' => $currentClient ? true : false
         ];
 
     } catch (Exception $e) {
