@@ -33,11 +33,15 @@ $registrationStats = getRegistrationQueueStats();
             --registration-purple: #6f42c1;
             --registration-accent: #8e5ad8;
             --bg-light: #f8f9fa;
+            --secondary-blue: #B2F1F9;
+            --text-dark: #333;
+            --border-light: #e9ecef;
         }
 
         body {
             background-color: var(--bg-light);
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
         }
 
         .sidebar {
@@ -49,12 +53,28 @@ $registrationStats = getRegistrationQueueStats();
             background: linear-gradient(135deg, var(--registration-purple) 0%, var(--registration-accent) 100%);
             color: white;
             z-index: 1000;
+            transition: transform 0.3s ease;
         }
 
         .sidebar-header {
             padding: 20px;
             border-bottom: 1px solid rgba(255,255,255,0.1);
             text-align: center;
+        }
+
+        .sidebar-header img {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            margin-bottom: 10px;
+        }
+
+        .sidebar-nav {
+            padding: 20px 0;
+        }
+
+        .nav-item {
+            margin-bottom: 5px;
         }
 
         .nav-link {
@@ -67,10 +87,12 @@ $registrationStats = getRegistrationQueueStats();
             border-left: 3px solid transparent;
         }
 
-        .nav-link:hover, .nav-link.active {
+        .nav-link:hover,
+        .nav-link.active {
             background: rgba(255,255,255,0.1);
             color: white;
             border-left-color: white;
+            transform: translateX(5px);
         }
 
         .nav-link i {
@@ -93,95 +115,120 @@ $registrationStats = getRegistrationQueueStats();
             box-shadow: 0 4px 15px rgba(0,0,0,0.1);
         }
 
-        .client-card {
-            background: white;
-            border-radius: 20px;
-            padding: 40px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.1);
-            text-align: center;
+        .queue-status {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
             margin-bottom: 30px;
+        }
+
+        .status-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border-left: 4px solid var(--registration-purple);
+        }
+
+        .status-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--registration-purple);
+            margin-bottom: 5px;
+        }
+
+        .status-label {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .call-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        .current-client {
+            text-align: center;
+            padding: 40px;
+            background: linear-gradient(135deg, var(--secondary-blue) 0%, rgba(177, 241, 249, 0.3) 100%);
+            border-radius: 15px;
+            margin-bottom: 20px;
         }
 
         .ticket-display {
             font-size: 4rem;
             font-weight: bold;
             color: var(--registration-purple);
-            margin: 20px 0;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 15px;
         }
 
         .client-info {
-            font-size: 1.5rem;
-            color: #333;
-            margin: 15px 0;
+            margin-bottom: 20px;
         }
 
-        .btn-call {
+        .btn-call-large {
             background: linear-gradient(135deg, var(--registration-purple) 0%, var(--registration-accent) 100%);
             border: none;
             color: white;
-            padding: 20px 60px;
+            padding: 20px 40px;
             border-radius: 50px;
-            font-size: 1.3rem;
+            font-size: 1.2rem;
             font-weight: 600;
             transition: all 0.3s ease;
-            margin-top: 20px;
+            margin: 10px;
         }
 
-        .btn-call:hover {
+        .btn-call-large:hover {
             transform: translateY(-3px);
-            box-shadow: 0 10px 30px rgba(111, 66, 193, 0.4);
+            box-shadow: 0 15px 35px rgba(111, 66, 193, 0.4);
             color: white;
         }
 
-        .btn-call i {
-            margin-right: 10px;
-            font-size: 1.5rem;
+        .btn-complete-large {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin: 10px;
         }
 
-        .stat-box {
-            background: white;
-            border-radius: 15px;
-            padding: 25px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-            text-align: center;
-            border-left: 4px solid var(--registration-purple);
-        }
-
-        .stat-number {
-            font-size: 2.5rem;
-            font-weight: bold;
-            color: var(--registration-purple);
-        }
-
-        .current-client-section {
-            background: linear-gradient(135deg, rgba(111, 66, 193, 0.1) 0%, rgba(142, 90, 216, 0.1) 100%);
-            border-radius: 20px;
-            padding: 30px;
-            margin-bottom: 30px;
-        }
-
-        .waiting-icon {
-            font-size: 5rem;
-            color: #ccc;
-            margin: 30px 0;
+        .btn-complete-large:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(40, 167, 69, 0.4);
+            color: white;
         }
 
         @media (max-width: 768px) {
             .sidebar {
                 transform: translateX(-100%);
             }
+
             .sidebar.show {
                 transform: translateX(0);
             }
+
             .main-content {
                 margin-left: 0;
             }
+
+            .queue-status {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
             .ticket-display {
                 font-size: 2.5rem;
             }
-            .btn-call {
-                padding: 15px 40px;
+
+            .btn-call-large {
+                padding: 15px 30px;
                 font-size: 1.1rem;
             }
         }
@@ -191,6 +238,7 @@ $registrationStats = getRegistrationQueueStats();
     <!-- Sidebar -->
     <div class="sidebar" id="sidebar">
         <div class="sidebar-header">
+            <img src="../assets/images/logo.png" alt="PRC Logo">
             <h5 class="mb-0">Staff C - Initial Registration</h5>
             <small><?php echo htmlspecialchars($staff_name); ?></small>
         </div>
@@ -241,103 +289,195 @@ $registrationStats = getRegistrationQueueStats();
     <div class="main-content">
         <!-- Page Header -->
         <div class="page-header">
-            <h2><i class="fas fa-bell me-2"></i>Call Next Client</h2>
-            <p class="mb-0 opacity-75">Call the next client from the registration queue</p>
-        </div>
-
-        <!-- Stats Row -->
-        <div class="row mb-4">
-            <div class="col-md-4 mb-3">
-                <div class="stat-box">
-                    <div class="stat-number"><?php echo $registrationStats['total_waiting']; ?></div>
-                    <div class="stat-label">Clients Waiting</div>
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1">
+                        <i class="fas fa-bell me-2"></i>
+                        Call Next Client - Initial Registration
+                    </h2>
+                    <p class="mb-0 opacity-75">Manage registration queue and call clients</p>
                 </div>
-            </div>
-            <div class="col-md-4 mb-3">
-                <div class="stat-box">
-                    <div class="stat-number"><?php echo $registrationStats['serving']; ?></div>
-                    <div class="stat-label">Currently Serving</div>
-                </div>
-            </div>
-            <div class="col-md-4 mb-3">
-                <div class="stat-box">
-                    <div class="stat-number"><?php echo $registrationStats['completed_today']; ?></div>
-                    <div class="stat-label">Completed Today</div>
+                <div class="text-end">
+                    <small>Station C - Initial Registration</small><br>
+                    <small>Last updated: <span id="lastUpdate"><?php echo date('H:i:s'); ?></span></small>
                 </div>
             </div>
         </div>
 
-        <!-- Current Client Section -->
-        <?php if ($currentQueue): ?>
-        <div class="current-client-section">
-            <h4 class="text-center mb-3">
-                <i class="fas fa-user-check me-2"></i>
-                Currently Serving
-            </h4>
-            <div class="client-card">
-                <div class="ticket-display">NUMBER <?php echo htmlspecialchars($currentQueue['queue_position']); ?></div>
-                <div class="client-info"><?php echo htmlspecialchars($currentQueue['visitor_name']); ?></div>
-                <p class="text-muted">Initial Registration for New Profession</p>
-                <button class="btn btn-success btn-call" onclick="completeService()">
-                    <i class="fas fa-check"></i>
-                    Complete Registration
-                </button>
-                <button class="btn btn-warning btn-call" onclick="window.location.href='transfer_c.php'">
-                    <i class="fas fa-exchange-alt"></i>
-                    Transfer Client
-                </button>
+        <!-- Queue Status Cards -->
+        <div class="queue-status">
+            <div class="status-card">
+                <div class="status-number"><?php echo $registrationStats['total_waiting']; ?></div>
+                <div class="status-label">Clients Waiting</div>
+            </div>
+            <div class="status-card">
+                <div class="status-number"><?php echo $registrationStats['serving']; ?></div>
+                <div class="status-label">Currently Serving</div>
+            </div>
+            <div class="status-card">
+                <div class="status-number"><?php echo $registrationStats['completed_today']; ?></div>
+                <div class="status-label">Completed Today</div>
+            </div>
+            <div class="status-card">
+                <div class="status-number"><?php echo $registrationStats['avg_wait_time']; ?></div>
+                <div class="status-label">Avg Wait (min)</div>
             </div>
         </div>
-        <?php endif; ?>
 
-        <!-- Next Client Section -->
-        <div class="client-card">
+        <div class="row">
+            <!-- Current Client -->
+            <div class="col-lg-6">
+                <div class="call-card">
+                    <h4 class="mb-4">
+                        <i class="fas fa-user-circle me-2"></i>
+                        Current Client
+                    </h4>
+
+                    <?php if ($currentQueue): ?>
+                    <div class="current-client">
+                        <div class="ticket-display">
+                            <?php if (!empty($currentQueue['ticket_number'])): ?>
+                                Ticket <?php echo htmlspecialchars(ltrim($currentQueue['ticket_number'], '#')); ?>
+                            <?php elseif (isset($currentQueue['queue_position'])): ?>
+                                Ticket <?php echo htmlspecialchars($currentQueue['queue_position']); ?>
+                            <?php else: ?>
+                                <span class="text-muted">---</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($currentQueue['ticket_number'])): ?>
+                            <small class="text-muted">Ticket: <?php echo htmlspecialchars(ltrim($currentQueue['ticket_number'], '#')); ?></small>
+                        <?php elseif (isset($currentQueue['queue_position'])): ?>
+                            <small class="text-muted">Queue Position: <?php echo htmlspecialchars($currentQueue['queue_position']); ?></small>
+                        <?php endif; ?>
+
+                        <div class="client-info">
+                            <strong><?php echo htmlspecialchars($currentQueue['visitor_name']); ?></strong><br>
+                            <small class="text-muted">Initial Registration for New Profession</small>
+                        </div>
+                        <div class="d-flex justify-content-center flex-wrap">
+                            <button class="btn-complete-large" onclick="completeService(event)">
+                                <i class="fas fa-check me-2"></i>
+                                Complete Registration
+                            </button>
+                            <button class="btn btn-warning" onclick="transferClient()" style="margin: 10px;">
+                                <i class="fas fa-exchange-alt me-2"></i>
+                                Transfer Client
+                            </button>
+                        </div>
+                    </div>
+                    <?php else: ?>
+                    <div class="current-client">
+                        <div class="text-muted">
+                            <i class="fas fa-clock fa-4x mb-3" style="color: #ccc;"></i>
+                            <h5>No Client Being Served</h5>
+                            <p>Ready to call the next client</p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- Next Client -->
+            <div class="col-lg-6">
+                <div class="call-card">
+                    <h4 class="mb-4">
+                        <i class="fas fa-forward me-2"></i>
+                        Next in Queue
+                    </h4>
+
+                    <?php if ($nextTicket): ?>
+                    <div class="current-client">
+                        <div class="ticket-display text-secondary">
+                            <?php if (!empty($nextTicket['ticket_number'])): ?>
+                                Ticket <?php echo htmlspecialchars(ltrim($nextTicket['ticket_number'], '#')); ?>
+                            <?php elseif (isset($nextTicket['queue_position'])): ?>
+                                Ticket <?php echo htmlspecialchars($nextTicket['queue_position']); ?>
+                            <?php else: ?>
+                                <span class="text-muted">---</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($nextTicket['ticket_number'])): ?>
+                            <small class="text-muted">Ticket: <?php echo htmlspecialchars(ltrim($nextTicket['ticket_number'], '#')); ?></small>
+                        <?php elseif (isset($nextTicket['queue_position'])): ?>
+                            <small class="text-muted">Queue Position: <?php echo htmlspecialchars($nextTicket['queue_position']); ?></small>
+                        <?php endif; ?>
+
+                        <div class="client-info">
+                            <strong><?php echo htmlspecialchars($nextTicket['visitor_name']); ?></strong><br>
+                            <small class="text-muted">Waiting: <?php echo $nextTicket['wait_time']; ?> minutes</small>
+                        </div>
+                        <button class="btn-call-large" onclick="callNextClient(event)">
+                            <i class="fas fa-bell me-3"></i>
+                            Call Next Client
+                        </button>
+                    </div>
+                    <?php else: ?>
+                    <div class="current-client">
+                        <div class="text-muted">
+                            <i class="fas fa-check-circle fa-4x mb-3" style="color: var(--registration-purple);"></i>
+                            <h5>No Clients Waiting</h5>
+                            <p>All registration applications are up to date!</p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="call-card">
             <h4 class="mb-4">
-                <i class="fas fa-forward me-2"></i>
-                Next in Queue
+                <i class="fas fa-bolt me-2"></i>
+                Quick Actions
             </h4>
 
-            <?php if ($nextTicket): ?>
-                <div class="ticket-display">NUMBER <?php echo htmlspecialchars($nextTicket['queue_position']); ?></div>
-                <small class="text-muted d-block mb-2">Ticket: <?php echo htmlspecialchars($nextTicket['ticket_number']); ?></small>
-                <div class="client-info"><?php echo htmlspecialchars($nextTicket['visitor_name']); ?></div>
-                <p class="text-muted mb-3">
-                    <i class="fas fa-clock me-2"></i>
-                    Waiting: <?php echo $nextTicket['wait_time']; ?> minutes
-                </p>
-
-                <button class="btn-call" onclick="callNext()" id="callButton">
-                    <i class="fas fa-bell"></i>
-                    Call Number <?php echo htmlspecialchars($nextTicket['queue_position']); ?>
-                </button>
-
-                <div class="mt-4">
-                    <a href="queue_c.php" class="btn btn-outline-secondary">
-                        <i class="fas fa-list me-2"></i>
-                        View Full Queue
-                    </a>
+            <div class="row text-center">
+                <div class="col-md-3 mb-3">
+                    <button class="btn btn-outline-primary btn-lg w-100" onclick="callNextClient(event)">
+                        <i class="fas fa-bell d-block mb-2" style="font-size: 2rem;"></i>
+                        Call Next
+                    </button>
                 </div>
-            <?php else: ?>
-                <i class="fas fa-check-circle waiting-icon"></i>
-                <h4>No Clients Waiting</h4>
-                <p class="text-muted">All registration applications are up to date!</p>
-                <div class="mt-4">
-                    <a href="dashboard_c.php" class="btn btn-outline-primary">
-                        <i class="fas fa-arrow-left me-2"></i>
-                        Back to Dashboard
-                    </a>
+                <div class="col-md-3 mb-3">
+                    <button class="btn btn-outline-secondary btn-lg w-100" onclick="viewQueue()">
+                        <i class="fas fa-list d-block mb-2" style="font-size: 2rem;"></i>
+                        View Queue
+                    </button>
                 </div>
-            <?php endif; ?>
+                <div class="col-md-3 mb-3">
+                    <button class="btn btn-outline-warning btn-lg w-100" onclick="transferOptions()">
+                        <i class="fas fa-exchange-alt d-block mb-2" style="font-size: 2rem;"></i>
+                        Transfer
+                    </button>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <button class="btn btn-outline-info btn-lg w-100" onclick="viewReports()">
+                        <i class="fas fa-chart-bar d-block mb-2" style="font-size: 2rem;"></i>
+                        Reports
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
+    <!-- Mobile Menu Toggle -->
+    <button class="btn btn-primary d-lg-none position-fixed" style="top: 20px; left: 20px; z-index: 1001;" onclick="toggleSidebar()">
+        <i class="fas fa-bars"></i>
+    </button>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
     <script>
-        function callNext() {
-            const btn = document.getElementById('callButton');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Calling...';
+        function callNextClient(event) {
+            if (!confirm('Call the next client in the registration queue?')) {
+                return;
+            }
+
+            const button = event ? event.target.closest('button') : null;
+            const originalText = button ? button.innerHTML : '';
+
+            if (button) {
+                button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Calling...';
+                button.disabled = true;
             }
 
             fetch('ajax/call_next_registration.php', { method: 'POST' })
@@ -345,44 +485,76 @@ $registrationStats = getRegistrationQueueStats();
                 .then(data => {
                     if (data.success) {
                         showAlert('Client called successfully!', 'success');
-                        setTimeout(() => {
-                            window.location.href = 'dashboard_c.php';
-                        }, 1000);
+                        setTimeout(() => location.reload(), 1500);
                     } else {
                         showAlert(data.message || 'Error calling next client', 'error');
-                        if (btn) {
-                            btn.disabled = false;
-                            btn.innerHTML = '<i class="fas fa-bell"></i> Call Next Client';
-                        }
                     }
                 })
                 .catch(error => {
                     showAlert('Network error occurred', 'error');
                     console.error('Error:', error);
-                    if (btn) {
-                        btn.disabled = false;
-                        btn.innerHTML = '<i class="fas fa-bell"></i> Call Next Client';
+                })
+                .finally(() => {
+                    if (button) {
+                        button.innerHTML = originalText;
+                        button.disabled = false;
                     }
                 });
         }
 
-        function completeService() {
-            if (confirm('Mark current client as completed?')) {
-                fetch('ajax/complete_registration.php', { method: 'POST' })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.success) {
-                            showAlert('Registration completed successfully!', 'success');
-                            setTimeout(() => location.reload(), 1000);
-                        } else {
-                            showAlert(data.message || 'Error completing registration', 'error');
-                        }
-                    })
-                    .catch(error => {
-                        showAlert('Network error occurred', 'error');
-                        console.error('Error:', error);
-                    });
+        function completeService(event) {
+            if (!confirm('Mark current client as completed?')) {
+                return;
             }
+
+            const button = event ? event.target.closest('button') : null;
+            const originalText = button ? button.innerHTML : '';
+
+            if (button) {
+                button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Completing...';
+                button.disabled = true;
+            }
+
+            fetch('ajax/complete_registration.php', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showAlert('Registration completed successfully!', 'success');
+                        setTimeout(() => location.reload(), 1500);
+                    } else {
+                        showAlert(data.message || 'Error completing registration', 'error');
+                    }
+                })
+                .catch(error => {
+                    showAlert('Network error occurred', 'error');
+                    console.error('Error:', error);
+                })
+                .finally(() => {
+                    if (button) {
+                        button.innerHTML = originalText;
+                        button.disabled = false;
+                    }
+                });
+        }
+
+        function transferClient() {
+            window.location.href = 'transfer_c.php';
+        }
+
+        function viewQueue() {
+            window.location.href = 'queue_c.php';
+        }
+
+        function transferOptions() {
+            window.location.href = 'transfer_c.php';
+        }
+
+        function viewReports() {
+            window.location.href = 'reports_c.php';
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('show');
         }
 
         function showAlert(message, type = 'info') {
@@ -401,6 +573,18 @@ $registrationStats = getRegistrationQueueStats();
                 }
             }, 5000);
         }
+
+        function updateLastUpdated() {
+            const el = document.getElementById('lastUpdate');
+            if (el) {
+                el.textContent = new Date().toLocaleTimeString();
+            }
+        }
+
+        setInterval(updateLastUpdated, 1000);
+        setInterval(() => {
+            location.reload();
+        }, 30000);
     </script>
 </body>
 </html>

@@ -328,8 +328,21 @@ $renewalStats = getRenewalQueueStats();
 
                     <?php if ($currentQueue): ?>
                     <div class="current-client">
-                        <div class="ticket-display">NUMBER <?php echo htmlspecialchars($currentQueue['queue_position']); ?></div>
-                        <small class="text-muted">Ticket: <?php echo htmlspecialchars($currentQueue['ticket_number']); ?></small>
+                        <div class="ticket-display">
+                            <?php if (!empty($currentQueue['ticket_number'])): ?>
+                                Ticket <?php echo htmlspecialchars(ltrim($currentQueue['ticket_number'], '#')); ?>
+                            <?php elseif (isset($currentQueue['queue_position'])): ?>
+                                Ticket <?php echo htmlspecialchars($currentQueue['queue_position']); ?>
+                            <?php else: ?>
+                                <span class="text-muted">---</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($currentQueue['ticket_number'])): ?>
+                            <small class="text-muted">Ticket: <?php echo htmlspecialchars(ltrim($currentQueue['ticket_number'], '#')); ?></small>
+                        <?php elseif (isset($currentQueue['queue_position'])): ?>
+                            <small class="text-muted">Queue Position: <?php echo htmlspecialchars($currentQueue['queue_position']); ?></small>
+                        <?php endif; ?>
+
                         <div class="client-info">
                             <strong><?php echo htmlspecialchars($currentQueue['visitor_name']); ?></strong><br>
                             <small class="text-muted">License Renewal Application</small>
@@ -367,8 +380,21 @@ $renewalStats = getRenewalQueueStats();
 
                     <?php if ($nextTicket): ?>
                     <div class="current-client">
-                        <div class="ticket-display text-secondary">NUMBER <?php echo htmlspecialchars($nextTicket['queue_position']); ?></div>
-                        <small class="text-muted">Ticket: <?php echo htmlspecialchars($nextTicket['ticket_number']); ?></small>
+                        <div class="ticket-display text-secondary">
+                            <?php if (!empty($nextTicket['ticket_number'])): ?>
+                                Ticket <?php echo htmlspecialchars(ltrim($nextTicket['ticket_number'], '#')); ?>
+                            <?php elseif (isset($nextTicket['queue_position'])): ?>
+                                Ticket <?php echo htmlspecialchars($nextTicket['queue_position']); ?>
+                            <?php else: ?>
+                                <span class="text-muted">---</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($nextTicket['ticket_number'])): ?>
+                            <small class="text-muted">Ticket: <?php echo htmlspecialchars(ltrim($nextTicket['ticket_number'], '#')); ?></small>
+                        <?php elseif (isset($nextTicket['queue_position'])): ?>
+                            <small class="text-muted">Queue Position: <?php echo htmlspecialchars($nextTicket['queue_position']); ?></small>
+                        <?php endif; ?>
+
                         <div class="client-info">
                             <strong><?php echo htmlspecialchars($nextTicket['visitor_name']); ?></strong><br>
                             <small class="text-muted">Waiting: <?php echo $nextTicket['wait_time']; ?> minutes</small>

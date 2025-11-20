@@ -362,73 +362,7 @@ $queueList = getExamQueueList(15);
             </div>
         </div>
 
-        <!-- Current Client Section -->
-        <div class="row mb-4">
-            <div class="col-lg-6">
-                <div class="queue-card">
-                    <h5 class="mb-3">
-                        <i class="fas fa-user-circle me-2"></i>
-                        Current Client
-                    </h5>
-
-                    <?php if ($currentQueue): ?>
-                    <div class="current-ticket">
-                        <div class="ticket-number">NUMBER <?php echo htmlspecialchars($currentQueue['queue_position']); ?></div>
-                        <h6 class="text-muted mb-2"><?php echo htmlspecialchars($currentQueue['visitor_name']); ?></h6>
-                        <p class="mb-3">Application for Examination</p>
-                        <small class="text-muted">Ticket: <?php echo htmlspecialchars($currentQueue['ticket_number']); ?></small>
-                        <div class="d-flex gap-2 justify-content-center mt-3">
-                            <button class="btn btn-success btn-sm" onclick="completeService()">
-                                <i class="fas fa-check"></i> Complete
-                            </button>
-                            <button class="btn btn-warning btn-sm" onclick="transferClient()">
-                                <i class="fas fa-exchange-alt"></i> Transfer
-                            </button>
-                        </div>
-                    </div>
-                    <?php else: ?>
-                    <div class="current-ticket">
-                        <div class="text-muted">
-                            <i class="fas fa-clock fa-3x mb-3"></i>
-                            <h6>No client currently being served</h6>
-                            <p class="small">Click "Call Next" to serve the next client</p>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <div class="col-lg-6">
-                <div class="queue-card">
-                    <h5 class="mb-3">
-                        <i class="fas fa-forward me-2"></i>
-                        Next in Queue
-                    </h5>
-
-                    <?php if ($nextTicket): ?>
-                    <div class="current-ticket">
-                        <div class="ticket-number text-secondary">NUMBER <?php echo htmlspecialchars($nextTicket['queue_position']); ?></div>
-                        <h6 class="text-muted mb-2"><?php echo htmlspecialchars($nextTicket['visitor_name']); ?></h6>
-                        <p class="mb-3">Waiting for: <?php echo $nextTicket['wait_time']; ?> minutes</p>
-                        <small class="text-muted">Ticket: <?php echo htmlspecialchars($nextTicket['ticket_number']); ?></small>
-                        <button class="btn-call-next mt-3" onclick="callNextClient()">
-                            <i class="fas fa-bell me-2"></i>
-                            Call Number <?php echo htmlspecialchars($nextTicket['queue_position']); ?>
-                        </button>
-                    </div>
-                    <?php else: ?>
-                    <div class="current-ticket">
-                        <div class="text-muted">
-                            <i class="fas fa-check-circle fa-3x mb-3"></i>
-                            <h6>No clients waiting</h6>
-                            <p class="small">All examination applications are up to date!</p>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
+        
         <!-- Queue Table -->
         <div class="queue-table">
             <table class="table table-hover mb-0">

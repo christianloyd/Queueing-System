@@ -359,69 +359,7 @@ $queueList = getRegistrationQueueList(15);
             </div>
         </div>
 
-        <div class="row">
-            <!-- Current Client -->
-            <div class="col-lg-6">
-                <div class="queue-card">
-                    <h4 class="mb-4">
-                        <i class="fas fa-user-circle me-2"></i>
-                        Current Client
-                    </h4>
-
-                    <?php if ($currentQueue): ?>
-                    <div class="current-client">
-                        <div class="ticket-number">NUMBER <?php echo htmlspecialchars($currentQueue['queue_position']); ?></div>
-                        <small class="text-muted">Ticket: <?php echo htmlspecialchars($currentQueue['ticket_number']); ?></small>
-                        <div class="client-name"><?php echo htmlspecialchars($currentQueue['visitor_name']); ?></div>
-                        <div class="service-type">Initial Registration for New Profession</div>
-                        <button class="btn-action" onclick="completeService()">
-                            <i class="fas fa-check me-2"></i>
-                            Complete Registration
-                        </button>
-                        <button class="btn btn-warning btn-action" onclick="transferClient()">
-                            <i class="fas fa-exchange-alt me-2"></i>
-                            Transfer
-                        </button>
-                    </div>
-                    <?php else: ?>
-                    <div class="current-client">
-                        <i class="fas fa-clock fa-4x mb-3" style="color: #ccc;"></i>
-                        <h5>No Client Being Served</h5>
-                        <p>Ready to call the next client</p>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- Next in Queue -->
-            <div class="col-lg-6">
-                <div class="queue-card">
-                    <h4 class="mb-4">
-                        <i class="fas fa-forward me-2"></i>
-                        Next in Queue
-                    </h4>
-
-                    <?php if ($nextTicket): ?>
-                    <div class="current-client">
-                        <div class="ticket-number text-secondary">NUMBER <?php echo htmlspecialchars($nextTicket['queue_position']); ?></div>
-                        <small class="text-muted">Ticket: <?php echo htmlspecialchars($nextTicket['ticket_number']); ?></small>
-                        <div class="client-name"><?php echo htmlspecialchars($nextTicket['visitor_name']); ?></div>
-                        <div class="service-type">Waiting: <?php echo $nextTicket['wait_time']; ?> minutes</div>
-                        <button class="btn-action" onclick="callNext()">
-                            <i class="fas fa-bell me-2"></i>
-                            Call Number <?php echo htmlspecialchars($nextTicket['queue_position']); ?>
-                        </button>
-                    </div>
-                    <?php else: ?>
-                    <div class="current-client">
-                        <i class="fas fa-check-circle fa-4x mb-3" style="color: #6f42c1;"></i>
-                        <h5>No Clients Waiting</h5>
-                        <p>All registration applications are up to date!</p>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
+         
 
         <!-- Recent Queue -->
         <div class="queue-card">

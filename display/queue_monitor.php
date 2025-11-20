@@ -474,8 +474,10 @@ $queueCounts = getQueueCounts();
                 <div class="current-serving">
                     <div class="serving-label">Now Serving</div>
                     <div class="ticket-display" id="serving-examination">
-                        <?php if (isset($currentServing['examination']['serving_queue_number'])): ?>
-                            NUMBER <?php echo $currentServing['examination']['serving_queue_number']; ?>
+                        <?php if (!empty($currentServing['examination']['serving_ticket'])): ?>
+                            <?php echo htmlspecialchars(ltrim($currentServing['examination']['serving_ticket'], '#')); ?>
+                        <?php elseif (isset($currentServing['examination']['serving_queue_number'])): ?>
+                            <?php echo htmlspecialchars($currentServing['examination']['serving_queue_number']); ?>
                         <?php else: ?>
                             <span class="no-serving">---</span>
                         <?php endif; ?>
@@ -507,8 +509,10 @@ $queueCounts = getQueueCounts();
                 <div class="current-serving">
                     <div class="serving-label">Now Serving</div>
                     <div class="ticket-display" id="serving-renewal">
-                        <?php if (isset($currentServing['renewal']['serving_queue_number'])): ?>
-                            NUMBER <?php echo $currentServing['renewal']['serving_queue_number']; ?>
+                        <?php if (!empty($currentServing['renewal']['serving_ticket'])): ?>
+                            <?php echo htmlspecialchars(ltrim($currentServing['renewal']['serving_ticket'], '#')); ?>
+                        <?php elseif (isset($currentServing['renewal']['serving_queue_number'])): ?>
+                            <?php echo htmlspecialchars($currentServing['renewal']['serving_queue_number']); ?>
                         <?php else: ?>
                             <span class="no-serving">---</span>
                         <?php endif; ?>
@@ -540,8 +544,10 @@ $queueCounts = getQueueCounts();
                 <div class="current-serving">
                     <div class="serving-label">Now Serving</div>
                     <div class="ticket-display" id="serving-registration">
-                        <?php if (isset($currentServing['registration']['serving_queue_number'])): ?>
-                            NUMBER <?php echo $currentServing['registration']['serving_queue_number']; ?>
+                        <?php if (!empty($currentServing['registration']['serving_ticket'])): ?>
+                            <?php echo htmlspecialchars(ltrim($currentServing['registration']['serving_ticket'], '#')); ?>
+                        <?php elseif (isset($currentServing['registration']['serving_queue_number'])): ?>
+                            <?php echo htmlspecialchars($currentServing['registration']['serving_queue_number']); ?>
                         <?php else: ?>
                             <span class="no-serving">---</span>
                         <?php endif; ?>
@@ -573,8 +579,10 @@ $queueCounts = getQueueCounts();
                 <div class="current-serving">
                     <div class="serving-label">Now Serving</div>
                     <div class="ticket-display" id="serving-certificate">
-                        <?php if (isset($currentServing['certificate']['serving_queue_number'])): ?>
-                            NUMBER <?php echo $currentServing['certificate']['serving_queue_number']; ?>
+                        <?php if (!empty($currentServing['certificate']['serving_ticket'])): ?>
+                            <?php echo htmlspecialchars(ltrim($currentServing['certificate']['serving_ticket'], '#')); ?>
+                        <?php elseif (isset($currentServing['certificate']['serving_queue_number'])): ?>
+                            <?php echo htmlspecialchars($currentServing['certificate']['serving_queue_number']); ?>
                         <?php else: ?>
                             <span class="no-serving">---</span>
                         <?php endif; ?>
@@ -747,6 +755,17 @@ $queueCounts = getQueueCounts();
             }
         }
 
+        function formatTicketLabel(servingTicket, queueNumber) {
+            if (servingTicket) {
+                const ticketValue = servingTicket.toString();
+                return ticketValue.startsWith('#') ? ticketValue.slice(1) : ticketValue;
+            }
+            if (queueNumber !== null && queueNumber !== undefined && queueNumber !== '') {
+                return queueNumber.toString();
+            }
+            return null;
+        }
+
         // Update service cards with improved animations
         function updateServiceCards(data) {
             Object.keys(serviceTypes).forEach(serviceType => {
@@ -757,13 +776,14 @@ $queueCounts = getQueueCounts();
                 const statusElement = document.getElementById(`status-${serviceType}`);
                 const cardElement = document.getElementById(`service-${serviceType}`);
 
-                if (serviceData.serving_queue_number) {
-                    // Someone is being served
-                    const oldNumber = servingElement.textContent.trim();
-                    const newNumber = `NUMBER ${serviceData.serving_queue_number}`;
+                const ticketLabel = formatTicketLabel(serviceData.serving_ticket, serviceData.serving_queue_number);
 
-                    if (oldNumber !== newNumber) {
-                        servingElement.innerHTML = `<span class="ticket-change">${newNumber}</span>`;
+                if (ticketLabel) {
+                    // Someone is being served
+                    const oldLabel = servingElement.textContent.trim();
+
+                    if (oldLabel !== ticketLabel) {
+                        servingElement.innerHTML = `<span class="ticket-change">${ticketLabel}</span>`;
 
                         // Add sound effect (optional - can be enabled if audio is desired)
                         // playNotificationSound();

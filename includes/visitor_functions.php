@@ -26,7 +26,7 @@ function generateTicketNumber($serviceType) {
         // Get or create counter for today
         $stmt = $db->prepare("
             INSERT INTO daily_ticket_counters (service_type, counter_date, last_number) 
-            VALUES (?, ?, 0) 
+            VALUES (?, ?, 1) 
             ON DUPLICATE KEY UPDATE last_number = last_number + 1
         ");
         $stmt->execute([$serviceType, $today]);
@@ -39,23 +39,8 @@ function generateTicketNumber($serviceType) {
         $stmt->execute([$serviceType, $today]);
         $counter = $stmt->fetchColumn();
         
-        // If no counter exists, create it
         if ($counter === false) {
             $counter = 1;
-            $stmt = $db->prepare("
-                INSERT INTO daily_ticket_counters (service_type, counter_date, last_number) 
-                VALUES (?, ?, 1)
-            ");
-            $stmt->execute([$serviceType, $today]);
-        } else {
-            $counter++;
-            // Update counter
-            $stmt = $db->prepare("
-                UPDATE daily_ticket_counters 
-                SET last_number = ? 
-                WHERE service_type = ? AND counter_date = ?
-            ");
-            $stmt->execute([$counter, $serviceType, $today]);
         }
         
         return $prefix . str_pad($counter, 3, '0', STR_PAD_LEFT);

@@ -3,7 +3,7 @@
 session_start();
 define('QMS_ACCESS', true);
 require_once '../config/db.php';
-require_once '../includes/staff_functions.php';
+require_once '../includes/user_functions.php';
 
 // Check if staff is logged in
 if (!isset($_SESSION['staff_id'])) {
